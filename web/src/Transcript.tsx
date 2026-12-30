@@ -1,6 +1,7 @@
 /** One chronological feed: what was said, and what got drawn because of it. */
 import { useEffect, useRef } from "react";
 import { usePipecatConversation } from "@pipecat-ai/client-react";
+import type { BotOutputText } from "@pipecat-ai/client-react";
 
 export type DrawEvent = { id: number; createdAt: string; label: string };
 
@@ -18,14 +19,15 @@ export function Transcript({ draws }: { draws: DrawEvent[] }) {
       kind: "said" as const,
       at: m.createdAt,
       role: m.role as "user" | "assistant",
-      // A part's text is a ReactNode for user turns and a BotOutputText object
-      // for the bot's, so reach for `.text` before falling back to the node.
+      // A part's text is a string for user turns and, for the bot's, an object
+      // that splits what has been said from what is still to come.
       text: m.parts
         .map((p) => {
-          const t = p.text as { text?: string } | string | null;
-          return typeof t === "string" ? t : (t?.text ?? "");
+          const t = p.text as Partial<BotOutputText> | string | null;
+          return typeof t === "string" ? t : (t?.spoken ?? "") + (t?.unspoken ?? "");
         })
-        .join(""),
+        .join(" ")
+        .replace(/\s+/g, " "),
       final: m.final ?? false,
     }))
     .filter((r) => r.text.trim() !== "");

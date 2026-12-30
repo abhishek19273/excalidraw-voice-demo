@@ -52,15 +52,22 @@ export function VoiceBar({
   const live = state === "connected" || state === "ready";
   const busy = starting || state === "connecting" || state === "authenticating";
 
+  // Closing the connection alone leaves the session open for ten seconds in case
+  // the page comes back, and those seconds come out of the visitor's allowance.
+  const hangUp = useCallback(async () => {
+    client?.disconnectBot();
+    await client?.disconnect();
+  }, [client]);
+
   useEffect(() => {
     if (!live || remaining === null) return;
     if (remaining <= 0) {
-      void client?.disconnect();
+      void hangUp();
       return;
     }
     const tick = setTimeout(() => setRemaining((r) => (r === null ? r : r - 1)), 1000);
     return () => clearTimeout(tick);
-  }, [live, remaining, client]);
+  }, [live, remaining, hangUp]);
 
   // Whenever a call ends, by either side, read the ledger again.
   const wasLive = useRef(false);
@@ -100,7 +107,7 @@ export function VoiceBar({
     setError(null);
     try {
       if (live) {
-        await client?.disconnect();
+        await hangUp();
         return;
       }
       setStarting(true);
