@@ -16,5 +16,5 @@ BRAIN_URL = "https://excalidraw-out-loud-brain.onrender.com"
 [[d1_databases]]
 binding = "DB"
 database_name = "excalidraw-out-loud"
-database_id = "REPLACE_WITH_D1_ID"
+database_id = "e11dd898-50b1-4daf-adbb-d85150dacf97"
 migrations_dir = "migrations"
