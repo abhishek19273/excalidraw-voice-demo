@@ -239,3 +239,30 @@ main {
   border-radius: 999px;
   padding: 0.15rem 0.6rem;
 }
+
+/* What is left of today's allowance, at the right of the voice bar. */
+.quota {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: #6b7280;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.quota b {
+  color: #111827;
+  font-weight: 600;
+}
+.quota[data-spent="true"] b {
+  color: #b91c1c;
+}
+.talk:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+@media (max-width: 760px) {
+  .quota {
+    white-space: normal;
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}

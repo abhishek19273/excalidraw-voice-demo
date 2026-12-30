@@ -6,14 +6,14 @@ A small demo: you talk, a Voqalize voice agent draws on an Excalidraw canvas.
 you ──speech──▶ Voqalize (WebRTC, STT, TTS)
                       │ text
                       ▼
-                brain/  ── Gemini on Vertex, five tools
+                brain/  ── DeepSeek, five tools
                       │ actions
                       ▼
                 web/    ── Excalidraw element skeletons
 ```
 
 Nothing here implements audio, turn-taking or interruption — Voqalize does all of
-it. The brain is ~120 lines of Python and the page is one React component.
+it. The brain is a few short Python files and the page is one React component.
 
 ## What it can do
 
@@ -27,60 +27,109 @@ Five tools, each dispatching an action of the same shape:
 | `clear_canvas` | "wipe it and start again" |
 | `undo_last` | "actually, undo that" |
 
-## Running it
+## How it is hosted
 
-Two processes. The agent is in **cortex mode**, so the brain dials out to the
-relay — no tunnel, no public URL, works from a laptop behind NAT.
-
-```bash
-# 1. the brain
-cd brain && uv run python run_cortex.py
-
-# 2. the page
-cd web && npm run dev     # http://localhost:5173
+```
+browser ──▶ Cloudflare Pages   web/dist           the page
+        ──▶ Pages Functions    web/functions      /api/status, /api/session, /api/usage
+                 │   └─ D1     web/migrations     one row per session
+                 ▼
+            Voqalize ──wss──▶  Render             brain/app.py, /voice
+                                   └──▶ DeepSeek
 ```
 
-Click **Start talking**, allow the microphone, and say what you want drawn.
+- **The page holds no key.** `POST /api/session` is the only way to start a
+  session; the function holds the agent's secret key and calls
+  `sessions.connect` itself.
+- **The brain is an inbound route** (`brain/app.py`), verified against Voqalize's
+  keys and this agent's id. On Render's free plan it sleeps when idle, so the
+  gateway wakes it when the page loads and waits for `/healthz` before it starts
+  a session.
 
-Gemini runs through **Vertex AI on `recruitbot-local-202507`** using your gcloud
-ADC, so there is no API key to manage. If calls start failing with a credentials
-error, refresh it:
+## The daily allowance
+
+Each visitor gets **3 diagrams and 5 minutes of talking per 24 hours**, and all
+visitors together get 60 minutes, which caps what a day can cost. The numbers
+are `[vars]` in `web/wrangler.toml`.
+
+- **A visitor is their network**, not their browser: a keyed hash of the IPv4
+  address or the IPv6 /64, computed in the function. Refreshing, a private
+  window or clearing cookies and storage changes nothing, because nothing the
+  browser holds is part of it. A different network (a VPN, mobile data) is a
+  different visitor, and people behind one office address share an allowance.
+- **A diagram is one canvas**: the first element drawn on a blank canvas starts
+  one, and it lasts until the canvas is cleared.
+- **Usage is a log, not a counter.** The gateway sums the sessions of the last
+  24 hours, so each session's share comes back 24 hours after it started.
+- **Two layers enforce it.** The gateway refuses to start a session with nothing
+  left, allows one open session per visitor, and passes what is left to the
+  brain as `session.init`. The brain refuses a diagram past the allowance, hangs
+  up when the seconds run out, and reports start, each diagram and the seconds
+  used to `/api/usage` with a shared secret. A session whose end is never
+  reported is charged for its full time.
+
+## Running it locally
 
 ```bash
-gcloud auth application-default login
+# 1. the brain (needs brain/.env, see brain/.env.example)
+cd brain && uv run uvicorn app:app --port 8080
+
+# 2. the gateway and the page
+cd web && npm run build && npm run gateway     # http://localhost:8788
 ```
+
+`web/.dev.vars` holds the gateway's secrets for a local run: `VOQALIZE_SK`,
+`VOQALIZE_AGENT_ID`, `USAGE_SECRET`, `VISITOR_SALT` and `BRAIN_URL`. Voqalize has
+to reach the brain, so either put a tunnel in front of port 8080 and set the
+agent's `brain_url` to it, or use a second agent in cortex mode with
+`uv run python run_cortex.py`, which dials out and needs no tunnel.
+
+## Deploying
+
+```bash
+# the page, the functions and the database
+cd web
+npx wrangler d1 create excalidraw-out-loud          # put the id in wrangler.toml
+npx wrangler d1 migrations apply excalidraw-out-loud --remote
+npx wrangler pages project create excalidraw-out-loud --production-branch main
+for s in VOQALIZE_SK VOQALIZE_AGENT_ID USAGE_SECRET VISITOR_SALT; do
+  npx wrangler pages secret put $s --project-name excalidraw-out-loud
+done
+npm run deploy
+```
+
+The brain deploys from `render.yaml` as a Render Blueprint; it asks for
+`DEEPSEEK_API_KEY`, `VOQALIZE_AGENT_ID`, `GATEWAY_URL` (the Pages URL) and
+`USAGE_SECRET` (the same value as the gateway's). Then set the agent's
+`brain_url` to `wss://<render host>/voice`.
 
 ## Testing without a microphone
 
-`brain/smoke_test.py` drives the brain over the real wire with typed text — no
-audio, no browser, real model — and prints the actions each turn dispatched:
-
 ```bash
-cd brain && uv run python smoke_test.py
+cd brain
+uv run python test_limits.py    # the allowance, with a scripted model: no key needed
+uv run python smoke_test.py     # real DeepSeek, typed turns, prints each action
 ```
-
-```
-user: Draw a big red circle in the middle of the canvas.
-agent: I have drawn a big red circle in the middle of the canvas.
-  → draw_shape {"shape": "ellipse", "x": 475, "y": 225, "width": 250, ...}
-```
-
-That is the fastest loop for changing the prompt or the tools: turns land in
-about two seconds and you see the geometry before you see the drawing.
 
 ## Layout
 
 ```
 brain/
-  excalidraw_brain.py   actions, tools, and the system prompt
-  run_cortex.py         dials the relay and stays connected
-  smoke_test.py         text-mode end-to-end check
-  .env                  agent secret + Vertex settings (gitignored)
+  excalidraw_brain.py   actions, tools, the system prompt and the allowance checks
+  deepseek.py           DeepSeek's chat completions under the SDK's voice core
+  limits.py             one session's allowance and its reports to the gateway
+  app.py                the /voice route Voqalize dials, and /healthz
+  run_cortex.py         the dial-out entrypoint, for a laptop
+  test_limits.py        the allowance, checked against a scripted model
+  smoke_test.py         text-mode end-to-end check against the real model
 web/
   src/App.tsx           Excalidraw canvas, mic button, transcript
   src/drawing.ts        action payload → Excalidraw element skeleton
-  src/voqalize.ts       the one fetch that starts a session
-  .env                  publishable key, origin-locked to localhost:5173
+  src/voqalize.ts       the page's two calls to its gateway
+  src/quota.ts          what is left today, for the voice bar
+  functions/            the gateway: _lib.ts is the ledger, api/ the three routes
+  migrations/           the D1 schema
+render.yaml             the brain as a Render service
 ```
 
 ## Adding a command
@@ -93,18 +142,6 @@ Three edits, all mechanical:
 3. A `useUICommandHandler("your_action", …)` in `App.tsx`. The command name is
    the class name in snake_case.
 
-## Voqalize resources this demo created
-
-| | |
-| --- | --- |
-| Tenant | `excali_demo` (`2l2PF__a`) |
-| Agent | `excalidraw-demo` — `06ab0be3-7ead-71d6-8000-bcd0fd2db01d`, cortex mode |
-| Keys | one `sk_` for the brain, one `pk_` origin-locked to `localhost:5173` |
-
-The agent also has a hosted [playground](https://app.voqalize.com/agents/06ab0be3-7ead-71d6-8000-bcd0fd2db01d/playground?t=06ab0bbd-807f-7aac-8000-fec03f67abfe)
-— useful for checking the brain is answering, though it has no canvas, so you
-will hear the replies without seeing the drawings.
-
 ## Known rough edges
 
 - **Placement is dead reckoning.** The brain never reads the canvas back; it
@@ -112,5 +149,8 @@ will hear the replies without seeing the drawings.
   shapes and some will overlap.
 - **Undo is scene snapshots**, so "undo" only rewinds the agent's own drawing —
   it does not know about edits you made by hand.
-- Adding a publishable key for another origin means another `create_api_key`
-  call; the allowlist is an exact string match on the `Origin` header.
+- **The allowance follows the network.** A VPN gets a fresh one, and a shared
+  office address shares one. The daily ceiling for all visitors is what bounds
+  the cost either way.
+- **The first session after a quiet spell is slow to start**, up to a minute,
+  while the brain's free host wakes.

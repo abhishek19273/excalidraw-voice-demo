@@ -1,5 +1,8 @@
 """Drive the brain in text mode: no microphone, no browser, real model.
 
+Needs DEEPSEEK_API_KEY in brain/.env. For the allowance alone, which needs no
+key, run test_limits.py.
+
 Checks the two things a voice demo actually depends on — that a spoken request
 produces the right action with sane geometry, and that the brain talks about it
 afterwards rather than reading coordinates out loud.
@@ -36,7 +39,6 @@ async def main() -> None:
             private_key_pem=keypair.private_pem,
             session_id="s1",
             agent_id="agent_test",
-            tenant_id="tenant_test",
         )
         driver = VoqalizeDriver(
             DirectConnection(server.url, "s1", token=token),

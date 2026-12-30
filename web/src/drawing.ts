@@ -35,7 +35,7 @@ export type DrawText = {
   stroke_color: string;
 };
 
-type Skeleton = Parameters<typeof convertToExcalidrawElements>[0][number];
+type Skeleton = NonNullable<Parameters<typeof convertToExcalidrawElements>[0]>[number];
 
 export function shapeSkeleton(a: DrawShape): Skeleton {
   return {

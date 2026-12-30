@@ -1,0 +1,20 @@
+name = "excalidraw-out-loud"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
+
+[vars]
+# Per visitor, per 24 hours.
+LIMIT_DIAGRAMS = "3"
+LIMIT_SECONDS = "300"
+# Every visitor together, per 24 hours.
+LIMIT_GLOBAL_SECONDS = "3600"
+BRAIN_URL = "https://excalidraw-out-loud-brain.onrender.com"
+
+# Secrets, set with `wrangler pages secret put`:
+#   VOQALIZE_SK, VOQALIZE_AGENT_ID, USAGE_SECRET, VISITOR_SALT
+
+[[d1_databases]]
+binding = "DB"
+database_name = "excalidraw-out-loud"
+database_id = "REPLACE_WITH_D1_ID"
+migrations_dir = "migrations"

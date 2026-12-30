@@ -1,25 +1,47 @@
-/** One fetch for the connect parameters, then stock pipecat. */
+/** The page's two calls to its own gateway, then stock pipecat.
+ *
+ * There is no Voqalize key in the page. The gateway (../functions) holds the
+ * secret one, decides whether this visitor may start a session, and hands back
+ * the connect params with the allowance the session will run under.
+ */
 
-const API = import.meta.env.VITE_VOQALIZE_API;
-const PK = import.meta.env.VITE_VOQALIZE_PK;
-const AGENT_ID = import.meta.env.VITE_VOQALIZE_AGENT_ID;
+export type Standing = {
+  limits: { diagrams: number; seconds: number };
+  diagrams_left: number;
+  seconds_left: number;
+  resets_at: number | null;
+  in_session: boolean;
+  demo_resting: boolean;
+};
 
-export async function connectParams() {
-  const res = await fetch(`${API}/sessions.connect`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${PK}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ agent_id: AGENT_ID, config: { record: false } }),
-  });
-  if (!res.ok) throw new Error(`sessions.connect ${res.status}: ${await res.text()}`);
+export type Allowance = { seconds: number; diagrams: number };
 
-  const params = await res.json();
+export async function fetchStanding(): Promise<Standing> {
+  const res = await fetch("/api/status");
+  if (!res.ok) throw new Error(`status ${res.status}`);
+  return res.json();
+}
+
+export async function startSession() {
+  const res = await fetch("/api/session", { method: "POST" });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(body?.error?.message ?? `Could not start a session (${res.status}).`);
+  }
+  const { params, allowance } = body as {
+    params: { webrtc_request_params: { headers: Record<string, string> } };
+    allowance: Allowance;
+  };
   return {
-    ...params,
-    webrtc_request_params: {
-      ...params.webrtc_request_params,
-      // Pipecat builds its offer with `Object.fromEntries(headers.entries())`,
-      // so it needs a real Headers, not the plain object JSON gave us.
-      headers: new Headers(params.webrtc_request_params.headers),
+    allowance,
+    params: {
+      ...params,
+      webrtc_request_params: {
+        ...params.webrtc_request_params,
+        // Pipecat builds its offer with `Object.fromEntries(headers.entries())`,
+        // so it needs a real Headers, not the plain object JSON gave us.
+        headers: new Headers(params.webrtc_request_params.headers),
+      },
     },
   };
 }

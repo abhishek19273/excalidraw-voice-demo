@@ -14,16 +14,24 @@ import { Transcript } from "./Transcript";
 import type { DrawEvent } from "./Transcript";
 import { arrowSkeleton, shapeSkeleton, textSkeleton } from "./drawing";
 import type { DrawArrow, DrawShape, DrawText } from "./drawing";
+import { useStanding } from "./quota";
 import "@excalidraw/excalidraw/index.css";
 import "./App.css";
 
-type Skeleton = Parameters<typeof convertToExcalidrawElements>[0][number];
+type Skeleton = NonNullable<Parameters<typeof convertToExcalidrawElements>[0]>[number];
+type Scene = ReturnType<ExcalidrawImperativeAPI["getSceneElements"]>;
 
-function Board({ onDraw }: { onDraw: (label: string) => void }) {
+function Board({
+  onDraw,
+  onQuota,
+}: {
+  onDraw: (label: string) => void;
+  onQuota: (diagramsLeft: number) => void;
+}) {
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   // Undo is a stack of whole scenes. A labelled rectangle is two elements, an
   // arrow with a label is two more, and snapshots get that right for free.
-  const history = useRef<readonly unknown[][]>([]);
+  const history = useRef<Scene[]>([]);
 
   const add = useCallback(
     (skeleton: Skeleton, label: string) => {
@@ -47,6 +55,9 @@ function Board({ onDraw }: { onDraw: (label: string) => void }) {
   );
   useUICommandHandler<DrawText>("draw_text", (p) => add(textSkeleton(p), `text “${p.text}”`));
 
+  // The brain says so each time a blank canvas becomes a diagram.
+  useUICommandHandler<{ diagrams_left: number }>("quota", (p) => onQuota(p.diagrams_left));
+
   useUICommandHandler("clear_canvas", () => {
     if (!api) return;
     history.current.push(api.getSceneElements());
@@ -57,7 +68,7 @@ function Board({ onDraw }: { onDraw: (label: string) => void }) {
   useUICommandHandler("undo_last", () => {
     const previous = history.current.pop();
     if (!api || !previous) return;
-    api.updateScene({ elements: previous as never });
+    api.updateScene({ elements: previous });
     onDraw("undid the last element");
   });
 
@@ -78,14 +89,21 @@ export default function App() {
     setDraws((prev) => [...prev, { id: prev.length, createdAt: new Date().toISOString(), label }]);
   }, []);
 
+  const { standing, setStanding, refresh } = useStanding();
+  const onQuota = useCallback(
+    (diagramsLeft: number) =>
+      setStanding((s) => (s ? { ...s, diagrams_left: diagramsLeft } : s)),
+    [setStanding],
+  );
+
   return (
     <PipecatClientProvider client={client}>
       <header>
         <h1>Excalidraw, out loud</h1>
-        <VoiceBar />
+        <VoiceBar standing={standing} refresh={refresh} />
       </header>
       <main>
-        <Board onDraw={onDraw} />
+        <Board onDraw={onDraw} onQuota={onQuota} />
         <Transcript draws={draws} />
       </main>
       <PipecatClientAudio />

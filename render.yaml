@@ -1,0 +1,23 @@
+# The brain, as a Render web service. Voqalize dials wss://<host>/voice.
+# The free plan sleeps after 15 idle minutes; the gateway wakes it (GET /healthz)
+# when the page loads and again before it starts a session.
+services:
+  - type: web
+    name: excalidraw-out-loud-brain
+    runtime: docker
+    rootDir: brain
+    plan: free
+    region: singapore
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: DEEPSEEK_MODEL
+        value: deepseek-chat
+      - key: VOQALIZE_AGENT_ID
+        sync: false
+      - key: GATEWAY_URL
+        sync: false
+      - key: USAGE_SECRET
+        sync: false
