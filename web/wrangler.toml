@@ -4,7 +4,7 @@ pages_build_output_dir = "dist"
 
 [vars]
 # Per visitor, per 24 hours.
-LIMIT_DIAGRAMS = "3"
+LIMIT_DIAGRAMS = "20"
 LIMIT_SECONDS = "300"
 # Every visitor together, per 24 hours.
 LIMIT_GLOBAL_SECONDS = "3600"

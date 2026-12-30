@@ -19,7 +19,7 @@ from loguru import logger
 # What a session gets when nobody set an allowance: a local run, or the console
 # Playground. The same as a visitor's whole day, so no path is more generous.
 DEFAULT_SECONDS = int(os.environ.get("LIMIT_SECONDS", "300"))
-DEFAULT_DIAGRAMS = int(os.environ.get("LIMIT_DIAGRAMS", "3"))
+DEFAULT_DIAGRAMS = int(os.environ.get("LIMIT_DIAGRAMS", "20"))
 
 
 def _whole(value: Any, default: int) -> int:

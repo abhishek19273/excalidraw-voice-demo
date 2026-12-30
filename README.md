@@ -47,7 +47,7 @@ browser ──▶ Cloudflare Pages   web/dist           the page
 
 ## The daily allowance
 
-Each visitor gets **3 diagrams and 5 minutes of talking per 24 hours**, and all
+Each visitor gets **20 diagrams and 5 minutes of talking per 24 hours**, and all
 visitors together get 60 minutes, which caps what a day can cost. The numbers
 are `[vars]` in `web/wrangler.toml`.
 

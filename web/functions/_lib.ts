@@ -21,7 +21,7 @@ export const MIN_SESSION = 15;
 
 export function limits(env: Env) {
   return {
-    diagrams: Number(env.LIMIT_DIAGRAMS ?? 3),
+    diagrams: Number(env.LIMIT_DIAGRAMS ?? 20),
     seconds: Number(env.LIMIT_SECONDS ?? 300),
     // Every visitor together, per 24 hours: the ceiling on what a day can cost.
     globalSeconds: Number(env.LIMIT_GLOBAL_SECONDS ?? 3600),
