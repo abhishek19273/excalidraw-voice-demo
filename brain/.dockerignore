@@ -1,3 +1,9 @@
-.venv/
 .env
-__pycache__/
+.env.example
+.gitignore
+.dockerignore
+Dockerfile
+fly.toml
+brain
+testdata/
+*_test.go

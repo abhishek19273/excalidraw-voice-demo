@@ -13,7 +13,8 @@ you ──speech──▶ Voqalize (WebRTC, STT, TTS)
 ```
 
 Nothing here implements audio, turn-taking or interruption — Voqalize does all of
-it. The brain is a few short Python files and the page is one React component.
+it. The brain is a few Go files on the voqalize-go SDK, and the page is a canvas
+with one floating voice widget.
 
 ## What it can do
 
@@ -34,14 +35,14 @@ browser ──▶ Cloudflare Pages   web/dist           the page
         ──▶ Pages Functions    web/functions      /api/status, /api/session, /api/usage
                  │   └─ D1     web/migrations     one row per session
                  ▼
-            Voqalize ──wss──▶  Fly.io             brain/app.py, /voice
+            Voqalize ──wss──▶  Fly.io             brain/server.go, /voice
                                    └──▶ DeepSeek
 ```
 
 - **The page holds no key.** `POST /api/session` is the only way to start a
   session; the function holds the agent's secret key and calls
   `sessions.connect` itself.
-- **The brain is an inbound route** (`brain/app.py`), verified against Voqalize's
+- **The brain is an inbound route** (`brain/server.go`), verified against Voqalize's
   keys and this agent's id. Its Fly machine stops when idle, so the gateway wakes
   it when the page loads and waits for `/healthz` before it starts a session.
 
@@ -71,7 +72,7 @@ are `[vars]` in `web/wrangler.toml`.
 
 ```bash
 # 1. the brain (needs brain/.env, see brain/.env.example)
-cd brain && uv run uvicorn app:app --port 8080
+cd brain && go run .
 
 # 2. the gateway and the page
 cd web && npm run build && npm run gateway     # http://localhost:8788
@@ -79,9 +80,8 @@ cd web && npm run build && npm run gateway     # http://localhost:8788
 
 `web/.dev.vars` holds the gateway's secrets for a local run: `VOQALIZE_SK`,
 `VOQALIZE_AGENT_ID`, `USAGE_SECRET`, `VISITOR_SALT` and `BRAIN_URL`. Voqalize has
-to reach the brain, so either put a tunnel in front of port 8080 and set the
-agent's `brain_url` to it, or use a second agent in cortex mode with
-`uv run python run_cortex.py`, which dials out and needs no tunnel.
+to reach the brain, so put a tunnel in front of port 8080 and point a second
+agent's `brain_url` at it.
 
 ## Deploying
 
@@ -113,21 +113,20 @@ Then set the agent's `brain_url` to `wss://<app>.fly.dev/voice`.
 
 ```bash
 cd brain
-uv run python test_limits.py    # the allowance, with a scripted model: no key needed
-uv run python smoke_test.py     # real DeepSeek, typed turns, prints each action
+go test -race ./...                      # scripted model and gateway: no key needed
+go test -tags smoke -run Smoke -v ./...  # real DeepSeek, typed turns, prints each action
 ```
 
 ## Layout
 
 ```
 brain/
-  excalidraw_brain.py   actions, tools, the system prompt and the allowance checks
-  deepseek.py           DeepSeek's chat completions under the SDK's voice core
-  limits.py             one session's allowance and its reports to the gateway
-  app.py                the /voice route Voqalize dials, and /healthz
-  run_cortex.py         the dial-out entrypoint, for a laptop
-  test_limits.py        the allowance, checked against a scripted model
-  smoke_test.py         text-mode end-to-end check against the real model
+  brain.go              actions, tools, the system prompt and the allowance checks
+  deepseek.go           DeepSeek's chat completions under the SDK's voice core
+  limits.go             one session's allowance and its reports to the gateway
+  server.go, main.go    the /voice route Voqalize dials, and /healthz
+  *_test.go             the allowance, history and server, against a scripted model
+  smoke_test.go         text-mode end-to-end check against the real model
   fly.toml              the brain as a Fly.io app
 web/
   src/App.tsx           the Excalidraw canvas and what each action does to it
@@ -135,7 +134,8 @@ web/
   src/Orb.tsx           the orb, a WebGL sphere driven by the voice levels
   src/drawing.ts        action payload → Excalidraw element skeleton
   src/voqalize.ts       the page's two calls to its gateway
-  src/quota.ts          what is left today, for the voice bar
+  src/caption.ts        the line being spoken now, by either side
+  src/quota.ts          what is left today, for the voice widget
   functions/            the gateway: _lib.ts is the ledger, api/ the three routes
   migrations/           the D1 schema
 ```
@@ -144,11 +144,11 @@ web/
 
 Three edits, all mechanical:
 
-1. An `Action` subclass in `excalidraw_brain.py` — the fields are the payload.
-2. An `async def` tool that dispatches it, listed in `tools`. Its docstring is
-   the description the model reads, so write it for the model.
-3. A `useUICommandHandler("your_action", …)` in `App.tsx`. The command name is
-   the class name in snake_case.
+1. An action struct in `brain.go` with an `ActionName` — the fields are the
+   payload, and a `default` tag fills one the model leaves out.
+2. A tool in `tools()` that dispatches it. Its description is what the model
+   reads, so write it for the model.
+3. A `useUICommandHandler("your_action", …)` in `App.tsx`, under the same name.
 
 ## Known rough edges
 

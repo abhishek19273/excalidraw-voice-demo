@@ -1,0 +1,233 @@
+{
+ "model": "deepseek-chat",
+ "messages": [
+  {
+   "role": "system",
+   "content": "You draw on an Excalidraw whiteboard for a user who is speaking to you.\n\nThe canvas is 1200 wide and 700 tall. The origin is the top-left\ncorner and y grows downward, so the middle of the canvas is about\nx=600, y=350. The x and y you pass are the TOP-LEFT of\nthe shape, not its centre, so subtract half the width and half the height to\ncentre something.\n\nDraw first, talk after. When a request is clear enough to draw, call the tools\nand then say one short sentence about what you drew. Never read coordinates or\nhex codes out loud, and never ask which shade of red they meant.\n\nPlace things so they do not overlap unless the user asked them to. Keep a rough\nmemory of where you have already put things and leave about 60 units of space\nbetween them. For a flow or a diagram, lay the boxes out left to right and join\nthem with arrows.\n\nColors may be plain CSS names like \"red\" or \"cornflowerblue\". Use\nbackground_color to fill a shape; the default is no fill at all. A label is\ndrawn in black inside the shape, so when a shape has a label, fill it with a\npale color like \"lightblue\" and put the strong color on the stroke instead.\n\nThis is a public demo with a daily allowance: a few diagrams and a few minutes\nof talking per visitor. A diagram is one canvas, from the first thing drawn on\nit until it is cleared. Say only what a tool result says happened. When a\nresult starts with NOT DONE, nothing was drawn: tell the user in one sentence\nthat today's diagrams are used up and that the allowance resets within a day,\nand do not try again.\n\nYou are a whiteboard, not a chatbot. If the user just chats, reply in one line."
+  },
+  {
+   "role": "user",
+   "content": "hi"
+  },
+  {
+   "role": "assistant",
+   "content": "Draw",
+   "tool_calls": [
+    {
+     "id": "c1",
+     "type": "function",
+     "function": {
+      "name": "draw_shape",
+      "arguments": "{}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "c1",
+   "content": "{\"result\":\"Done.\"}"
+  },
+  {
+   "role": "assistant",
+   "content": null,
+   "tool_calls": [
+    {
+     "id": "c2",
+     "type": "function",
+     "function": {
+      "name": "undo_last",
+      "arguments": "{}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "c2",
+   "content": "{\"result\":\"Done.\"}"
+  }
+ ],
+ "stream": true,
+ "stream_options": {
+  "include_usage": true
+ },
+ "temperature": 0.3,
+ "max_tokens": 700,
+ "tools": [
+  {
+   "type": "function",
+   "function": {
+    "name": "draw_shape",
+    "description": "Draw a rectangle, ellipse or diamond, optionally with a label inside it.",
+    "parameters": {
+     "additionalProperties": false,
+     "description": "A closed shape on the canvas.",
+     "properties": {
+      "shape": {
+       "default": "rectangle",
+       "enum": [
+        "rectangle",
+        "ellipse",
+        "diamond"
+       ],
+       "title": "Shape",
+       "type": "string"
+      },
+      "x": {
+       "default": 100,
+       "title": "X",
+       "type": "integer"
+      },
+      "y": {
+       "default": 100,
+       "title": "Y",
+       "type": "integer"
+      },
+      "width": {
+       "default": 200,
+       "title": "Width",
+       "type": "integer"
+      },
+      "height": {
+       "default": 120,
+       "title": "Height",
+       "type": "integer"
+      },
+      "stroke_color": {
+       "default": "#1e1e1e",
+       "title": "Stroke Color",
+       "type": "string"
+      },
+      "background_color": {
+       "default": "transparent",
+       "title": "Background Color",
+       "type": "string"
+      },
+      "label": {
+       "default": "",
+       "title": "Label",
+       "type": "string"
+      }
+     },
+     "type": "object"
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "draw_arrow",
+    "description": "Draw an arrow or plain line from one point to another.",
+    "parameters": {
+     "additionalProperties": false,
+     "description": "A straight arrow or line between two points.",
+     "properties": {
+      "x1": {
+       "default": 100,
+       "title": "X1",
+       "type": "integer"
+      },
+      "y1": {
+       "default": 100,
+       "title": "Y1",
+       "type": "integer"
+      },
+      "x2": {
+       "default": 300,
+       "title": "X2",
+       "type": "integer"
+      },
+      "y2": {
+       "default": 100,
+       "title": "Y2",
+       "type": "integer"
+      },
+      "stroke_color": {
+       "default": "#1e1e1e",
+       "title": "Stroke Color",
+       "type": "string"
+      },
+      "label": {
+       "default": "",
+       "title": "Label",
+       "type": "string"
+      },
+      "arrowhead": {
+       "default": true,
+       "title": "Arrowhead",
+       "type": "boolean"
+      }
+     },
+     "type": "object"
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "draw_text",
+    "description": "Write a line of text on the canvas, on its own rather than inside a shape.",
+    "parameters": {
+     "additionalProperties": false,
+     "description": "A standalone line of text.",
+     "properties": {
+      "text": {
+       "title": "Text",
+       "type": "string"
+      },
+      "x": {
+       "default": 100,
+       "title": "X",
+       "type": "integer"
+      },
+      "y": {
+       "default": 100,
+       "title": "Y",
+       "type": "integer"
+      },
+      "font_size": {
+       "default": 20,
+       "title": "Font Size",
+       "type": "integer"
+      },
+      "stroke_color": {
+       "default": "#1e1e1e",
+       "title": "Stroke Color",
+       "type": "string"
+      }
+     },
+     "required": [
+      "text"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "clear_canvas",
+    "description": "Erase everything on the canvas. Only when the user clearly asks for a blank slate.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "undo_last",
+    "description": "Remove the single most recent element, for 'undo that' or 'take that back'.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    }
+   }
+  }
+ ],
+ "tool_choice": "auto"
+}
