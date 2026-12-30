@@ -2,10 +2,8 @@
   --ink: #1b1b1f;
   --muted: #6b6b76;
   --edge: #e4e4ea;
-  --paper: #fcfcfd;
   --user: #0f7b5a;
   --bot: #5750d6;
-  --drew: #a8620a;
 
   font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   color: var(--ink);
@@ -14,255 +12,209 @@
 
 body {
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  background: var(--paper);
 }
 
-#root {
-  display: contents;
-}
-
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  padding: 0.7rem 1rem;
-  border-bottom: 1px solid var(--edge);
-  background: #fff;
-}
-
+/* The canvas is the page; its name is for the tab and for screen readers. */
 h1 {
-  font-size: 0.95rem;
-  font-weight: 600;
+  position: absolute;
+  width: 1px;
+  height: 1px;
   margin: 0;
-  white-space: nowrap;
-}
-
-main {
-  flex: 1;
-  min-height: 0;
-  display: flex;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .board {
-  flex: 1;
-  min-width: 0;
+  position: fixed;
+  inset: 0;
 }
 
-/* ── the talking indicator ─────────────────────────────────────────────── */
+/* The widget takes this corner. Help is still in Excalidraw's own menu. */
+.board .help-icon {
+  display: none;
+}
 
-.voicebar {
+/* ── the voice widget ──────────────────────────────────────────────────── */
+
+.voice {
+  --size: 88px;
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 10;
   display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.4rem 0.9rem 0.4rem 0.4rem;
-  border: 1px solid var(--edge);
-  border-radius: 999px;
-  background: #fff;
-  /* The whole bar picks up the colour of whoever has the floor, which is the
-     cue you can read from across a room; --glow stays off until someone talks. */
-  --accent: var(--muted);
-  --glow: transparent;
-  box-shadow: 0 0 0 4px var(--glow);
-  transition:
-    box-shadow 0.25s ease,
-    border-color 0.25s ease;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  /* Only the parts you can see take the pointer; you can draw between them. */
+  pointer-events: none;
 }
 
-.voicebar[data-who="user"] {
-  --accent: var(--user);
-  --glow: color-mix(in srgb, var(--user) 14%, transparent);
-  border-color: color-mix(in srgb, var(--user) 45%, var(--edge));
+.voice[data-who="idle"],
+.voice[data-who="user"],
+.voice[data-who="bot"] {
+  --size: 136px;
 }
 
-.voicebar[data-who="bot"] {
-  --accent: var(--bot);
-  --glow: color-mix(in srgb, var(--bot) 16%, transparent);
-  border-color: color-mix(in srgb, var(--bot) 45%, var(--edge));
-}
-
-.talk {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+.orb {
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: var(--ink);
-  color: #fff;
-  padding: 0.55rem 1.1rem;
-  font: inherit;
-  font-weight: 600;
-  font-size: 0.9rem;
+  border-radius: 50%;
+  background: none;
   cursor: pointer;
+  pointer-events: auto;
+  transition:
+    width 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15),
+    height 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15),
+    transform 0.2s ease;
 }
 
-.talk:disabled {
-  opacity: 0.55;
+.orb:hover:enabled {
+  transform: scale(1.05);
+}
+
+.orb:active:enabled {
+  transform: scale(0.97);
+}
+
+.orb:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--bot) 55%, transparent);
+}
+
+.orb:disabled {
   cursor: default;
 }
 
-.talk .dot {
-  width: 9px;
-  height: 9px;
+.voice[data-who="off"] .orb:disabled {
+  filter: grayscale(0.9);
+  opacity: 0.6;
+}
+
+/* Shown only where WebGL is not. */
+.orb::before {
+  content: "";
+  position: absolute;
+  inset: 17%;
   border-radius: 50%;
-  background: #8a8a95;
+  background: radial-gradient(circle at 35% 30%, #ece8ff, #a9a2f7 45%, #6965db);
 }
 
-.talk[data-live="true"] .dot {
-  background: #e5484d;
-  animation: pulse 1.6s ease-in-out infinite;
+.orb:has(canvas[data-ready])::before {
+  content: none;
 }
 
-@keyframes pulse {
-  50% {
-    opacity: 0.25;
-  }
+.orb canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-.meter {
+.pill {
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 30px;
-}
-
-.meter span {
-  display: block;
-  width: 5px;
-  height: 30px;
-  border-radius: 3px;
-  background: var(--accent);
-  opacity: 0.85;
-  transform: scaleY(0.12);
-  transition:
-    transform 0.08s linear,
-    background 0.25s ease;
-}
-
-.status {
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: var(--accent);
-  min-width: 15ch;
-  max-width: 44ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .meter span,
-  .talk[data-live="true"] .dot {
-    transition: none;
-    animation: none;
-  }
-}
-
-/* ── the transcript ────────────────────────────────────────────────────── */
-
-.transcript {
-  width: 22rem;
-  flex: none;
-  border-left: 1px solid var(--edge);
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
   background: #fff;
-  overflow-y: auto;
-  padding: 1rem 1.1rem 2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  font-size: 0.95rem;
-  line-height: 1.5;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: auto;
 }
 
-.transcript .empty {
-  color: var(--muted);
-  margin: 0;
+.pill:has(.end) {
+  padding-right: 4px;
 }
 
-.transcript .empty em {
-  color: var(--ink);
-  font-style: normal;
-  background: #f2f2f5;
-  border-radius: 4px;
-  padding: 0.1rem 0.3rem;
-}
-
-.row {
-  display: grid;
-  grid-template-columns: 3.4rem 1fr;
-  gap: 0.6rem;
-  align-items: baseline;
-}
-
-.row .who {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-align: right;
-  color: var(--muted);
-}
-
-.row.user .who {
+.voice[data-who="user"] .status {
   color: var(--user);
 }
 
-.row.assistant .who {
+.voice[data-who="bot"] .status {
   color: var(--bot);
 }
 
-.row .bubble {
-  border-radius: 10px;
-  padding: 0.35rem 0.6rem;
-  background: #f4f4f7;
-}
-
-.row.assistant .bubble {
-  background: color-mix(in srgb, var(--bot) 8%, #fff);
-}
-
-/* An unfinished turn is still arriving word by word — say so quietly. */
-.row.said[data-final="false"] .bubble {
-  opacity: 0.7;
-}
-
-.chip {
-  justify-self: start;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--drew);
-  background: color-mix(in srgb, var(--drew) 10%, #fff);
-  border: 1px solid color-mix(in srgb, var(--drew) 25%, #fff);
-  border-radius: 999px;
-  padding: 0.15rem 0.6rem;
-}
-
-/* What is left of today's allowance, at the right of the voice bar. */
 .quota {
-  margin-left: auto;
-  font-size: 12.5px;
-  color: #6b7280;
-  white-space: nowrap;
+  font-weight: 500;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.quota b {
-  color: #111827;
-  font-weight: 600;
+
+.end {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffe9e9;
+  color: #b3261e;
+  font: inherit;
+  cursor: pointer;
 }
-.quota[data-spent="true"] b {
-  color: #b91c1c;
+
+.end:hover {
+  background: #ffd9d9;
 }
-.talk:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+
+/* One line of speech, as captions are: what is being said now, not a log. */
+.caption p {
+  max-width: min(300px, calc(100vw - 40px));
+  box-sizing: border-box;
+  margin: 0;
+  padding: 9px 13px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #fff;
+  font-size: 14.5px;
+  line-height: 1.45;
+  animation: rise 0.25s ease-out;
 }
-@media (max-width: 760px) {
-  .quota {
-    white-space: normal;
-    flex-basis: 100%;
-    margin-left: 0;
+
+.caption p[data-role="note"] {
+  color: var(--muted);
+}
+
+.caption p[data-role="error"] {
+  color: #b3261e;
+}
+
+.caption p[data-role="user"] {
+  color: var(--user);
+}
+
+/* Words the agent has not reached yet. */
+.caption p span {
+  opacity: 0.4;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Excalidraw moves its toolbar to the bottom edge on a narrow screen. */
+@media (max-width: 730px) {
+  .voice {
+    right: 12px;
+    bottom: 84px;
+  }
+  .voice[data-who="idle"],
+  .voice[data-who="user"],
+  .voice[data-who="bot"] {
+    --size: 112px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb,
+  .caption p {
+    transition: none;
+    animation: none;
   }
 }

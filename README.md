@@ -130,7 +130,9 @@ brain/
   smoke_test.py         text-mode end-to-end check against the real model
   fly.toml              the brain as a Fly.io app
 web/
-  src/App.tsx           Excalidraw canvas, mic button, transcript
+  src/App.tsx           the Excalidraw canvas and what each action does to it
+  src/VoiceWidget.tsx   the floating voice widget: start, end, captions, time left
+  src/Orb.tsx           the orb, a WebGL sphere driven by the voice levels
   src/drawing.ts        action payload → Excalidraw element skeleton
   src/voqalize.ts       the page's two calls to its gateway
   src/quota.ts          what is left today, for the voice bar
