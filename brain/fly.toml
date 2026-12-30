@@ -1,0 +1,39 @@
+# The brain on Fly.io. Voqalize dials wss://<app>.fly.dev/voice.
+# The machine stops when nobody is connected and starts on the next request;
+# the gateway waits for /healthz before it starts a session.
+app = "excalidraw-out-loud-brain"
+primary_region = "sin"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  DEEPSEEK_MODEL = "deepseek-chat"
+  VOQALIZE_AGENT_ID = "06b349b0-26c0-7213-8000-a3928a2b038f"
+  GATEWAY_URL = "https://excalidraw-out-loud.pages.dev"
+
+# Secrets, set with `fly secrets set`: DEEPSEEK_API_KEY, USAGE_SECRET
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 20
+    hard_limit = 25
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

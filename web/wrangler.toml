@@ -8,7 +8,7 @@ LIMIT_DIAGRAMS = "3"
 LIMIT_SECONDS = "300"
 # Every visitor together, per 24 hours.
 LIMIT_GLOBAL_SECONDS = "3600"
-BRAIN_URL = "https://excalidraw-out-loud-brain.onrender.com"
+BRAIN_URL = "https://excalidraw-out-loud-brain.fly.dev"
 
 # Secrets, set with `wrangler pages secret put`:
 #   VOQALIZE_SK, VOQALIZE_AGENT_ID, USAGE_SECRET, VISITOR_SALT

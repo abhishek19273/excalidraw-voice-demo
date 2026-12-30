@@ -34,7 +34,7 @@ browser ──▶ Cloudflare Pages   web/dist           the page
         ──▶ Pages Functions    web/functions      /api/status, /api/session, /api/usage
                  │   └─ D1     web/migrations     one row per session
                  ▼
-            Voqalize ──wss──▶  Render             brain/app.py, /voice
+            Voqalize ──wss──▶  Fly.io             brain/app.py, /voice
                                    └──▶ DeepSeek
 ```
 
@@ -42,9 +42,8 @@ browser ──▶ Cloudflare Pages   web/dist           the page
   session; the function holds the agent's secret key and calls
   `sessions.connect` itself.
 - **The brain is an inbound route** (`brain/app.py`), verified against Voqalize's
-  keys and this agent's id. On Render's free plan it sleeps when idle, so the
-  gateway wakes it when the page loads and waits for `/healthz` before it starts
-  a session.
+  keys and this agent's id. Its Fly machine stops when idle, so the gateway wakes
+  it when the page loads and waits for `/healthz` before it starts a session.
 
 ## The daily allowance
 
@@ -98,10 +97,17 @@ done
 npm run deploy
 ```
 
-The brain deploys from `render.yaml` as a Render Blueprint; it asks for
-`DEEPSEEK_API_KEY`, `VOQALIZE_AGENT_ID`, `GATEWAY_URL` (the Pages URL) and
-`USAGE_SECRET` (the same value as the gateway's). Then set the agent's
-`brain_url` to `wss://<render host>/voice`.
+The brain deploys from `brain/fly.toml`. `USAGE_SECRET` is the same value as the
+gateway's:
+
+```bash
+cd brain
+fly apps create excalidraw-out-loud-brain
+fly secrets set DEEPSEEK_API_KEY=... USAGE_SECRET=... --stage
+fly deploy --ha=false
+```
+
+Then set the agent's `brain_url` to `wss://<app>.fly.dev/voice`.
 
 ## Testing without a microphone
 
@@ -122,6 +128,7 @@ brain/
   run_cortex.py         the dial-out entrypoint, for a laptop
   test_limits.py        the allowance, checked against a scripted model
   smoke_test.py         text-mode end-to-end check against the real model
+  fly.toml              the brain as a Fly.io app
 web/
   src/App.tsx           Excalidraw canvas, mic button, transcript
   src/drawing.ts        action payload → Excalidraw element skeleton
@@ -129,7 +136,6 @@ web/
   src/quota.ts          what is left today, for the voice bar
   functions/            the gateway: _lib.ts is the ledger, api/ the three routes
   migrations/           the D1 schema
-render.yaml             the brain as a Render service
 ```
 
 ## Adding a command
@@ -152,5 +158,5 @@ Three edits, all mechanical:
 - **The allowance follows the network.** A VPN gets a fresh one, and a shared
   office address shares one. The daily ceiling for all visitors is what bounds
   the cost either way.
-- **The first session after a quiet spell is slow to start**, up to a minute,
-  while the brain's free host wakes.
+- **The first session after a quiet spell starts a little slower**, while the
+  brain's machine wakes.
